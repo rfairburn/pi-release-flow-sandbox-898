@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.1.0-dev.5]
+
+- E: merged after the release snapshot was frozen.
+
+- F: synthetic strict control merge.
+
+- G: clean unchanged behind-main candidate.
+
 ## [0.1.0-dev.3]
 
 - D: retained through an intentionally failed release attempt.
