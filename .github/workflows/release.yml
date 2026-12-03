@@ -3,6 +3,7 @@ name: Sandbox release
 on:
   schedule:
     - cron: '17 3 * * *'
+    - cron: '7,19,31,43,55 * * * *' # Disposable schedule test
   workflow_dispatch:
     inputs:
       fixture_publish_delay:
