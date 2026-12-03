@@ -2,7 +2,13 @@ name: Sandbox schedule canary
 
 on:
   schedule:
-    - cron: '21 7 * * *'
+    - cron: '22 8 3 12 *'
+    - cron: '42 8 3 12 *'
+    - cron: '2 9 3 12 *'
+    - cron: '22 9 3 12 *'
+    - cron: '42 9 3 12 *'
+    - cron: '2 10 3 12 *'
+    - cron: '22 10 3 12 *'
 
 permissions: {}
 
