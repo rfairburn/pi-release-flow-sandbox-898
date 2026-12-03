@@ -1,0 +1,1 @@
+Intentionally fail the full-suite stand-in only on a release trigger.

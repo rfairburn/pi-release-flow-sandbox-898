@@ -1,0 +1,30 @@
+name: Historical ref token probe
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  probe:
+    if: github.repository == 'rfairburn/pi-release-flow-sandbox-898' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: 4311f0b0669f5da623e7715b8c72c8433dfd5ba9
+      REPOSITORY: rfairburn/pi-release-flow-sandbox-898
+    steps:
+      - name: Compare workflow content and test lightweight tag at a historical non-tip commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          old_blob=$(gh api "repos/$REPOSITORY/contents/.github/workflows/ci.yml?ref=$TARGET" --jq .sha)
+          tip_blob=$(gh api "repos/$REPOSITORY/contents/.github/workflows/ci.yml?ref=main" --jq .sha)
+          branches=$(gh api "repos/$REPOSITORY/branches?per_page=100" --jq "[.[] | select(.commit.sha == \"$TARGET\")] | length")
+          test "$branches" = 0
+          test "$old_blob" != "$tip_blob"
+          printf 'Historical source %s is not any branch tip; CI blob %s differs from main %s\n' "$TARGET" "$old_blob" "$tip_blob"
+          gh api --method POST "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/probe/history-$GITHUB_RUN_ID" -f sha="$TARGET" --jq '{ref,object}'
