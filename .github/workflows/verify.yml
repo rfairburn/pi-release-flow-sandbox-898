@@ -1,0 +1,62 @@
+name: Verify
+
+on:
+  workflow_call:
+    inputs:
+      target_sha:
+        description: Exact commit SHA to verify
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: ${{ matrix.check }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { check: Linux full suite, os: ubuntu-latest }
+          - { check: Linux unit, os: ubuntu-latest }
+          - { check: Linux integration, os: ubuntu-latest }
+          - { check: Linux lint, os: ubuntu-latest }
+          - { check: Linux types, os: ubuntu-latest }
+          - { check: Linux build, os: ubuntu-latest }
+          - { check: Linux packaging, os: ubuntu-latest }
+          - { check: Windows smoke, os: windows-latest }
+          - { check: macOS smoke, os: macos-latest }
+    env:
+      TARGET_SHA: ${{ inputs.target_sha }}
+      CHECK_NAME: ${{ matrix.check }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.target_sha }}
+          persist-credentials: false
+
+      - name: Assert exact checkout
+        shell: bash
+        run: |
+          actual_sha="$(git rev-parse HEAD)"
+          if [[ "$actual_sha" != "$TARGET_SHA" ]]; then
+            printf '::error::%s expected HEAD %s, got %s\n' "$CHECK_NAME" "$TARGET_SHA" "$actual_sha"
+            exit 1
+          fi
+
+      - name: Run sandbox check
+        shell: bash
+        run: |
+          if [[ "$CHECK_NAME" == 'Linux full suite' ]]; then
+            if [[ -f fixtures/overlap-ci.txt ]]; then
+              printf '%s: holding %s for 20 seconds to exercise overlap\n' "$CHECK_NAME" "$TARGET_SHA"
+              sleep 20
+            fi
+            if [[ -f fixtures/fail-ci.txt ]]; then
+              printf '::error::%s failed at %s: fixtures/fail-ci.txt is present\n' "$CHECK_NAME" "$TARGET_SHA"
+              exit 1
+            fi
+          fi
+          printf 'Dummy check passed: %s at %s\n' "$CHECK_NAME" "$TARGET_SHA"
