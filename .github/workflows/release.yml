@@ -1,0 +1,133 @@
+name: Sandbox release
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      fixture_publish_delay:
+        description: Seconds to pause before tag creation (sandbox race fixture)
+        type: choice
+        default: '0'
+        options:
+          - '0'
+          - '90'
+
+permissions: {}
+
+concurrency:
+  group: sandbox-release
+  queue: max
+
+jobs:
+  preflight:
+    if: github.repository == 'rfairburn/pi-release-flow-sandbox-898' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      attempt: ${{ steps.plan.outputs.attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reconcile releases and check exact main CI (read-only)
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release-controller.py preflight
+
+  branch:
+    needs: preflight
+    if: needs.preflight.outputs.plan != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      target_sha: ${{ steps.branch.outputs.target_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fold, verify, and push a new release branch
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PLAN: ${{ needs.preflight.outputs.plan }}
+        run: python3 release-controller.py branch
+
+  verify:
+    name: Verify release matrix (retry with Re-run all jobs or a fresh dispatch)
+    needs: [preflight, branch]
+    # On a partial rerun even the successful branch job can come from an older attempt.
+    if: needs.preflight.outputs.attempt == format('{0}', github.run_attempt)
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify.yml
+    with:
+      target_sha: ${{ needs.branch.outputs.target_sha }}
+
+  sign:
+    needs: [preflight, branch, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: sandbox-signing
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Sign and locally verify the dummy release payload
+        env:
+          RELEASE_PLAN: ${{ needs.preflight.outputs.plan }}
+          TARGET_SHA: ${{ needs.branch.outputs.target_sha }}
+          SANDBOX_SIGNING_KEY: ${{ secrets.SANDBOX_SIGNING_KEY }}
+        run: python3 release-controller.py sign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-assets/
+          if-no-files-found: error
+
+  publish:
+    needs: [preflight, branch, verify, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: sandbox-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-assets/
+      - name: Fixture publish delay (before any GitHub write)
+        env:
+          DELAY: ${{ inputs.fixture_publish_delay || '0' }}
+          TARGET_SHA: ${{ needs.branch.outputs.target_sha }}
+        run: |
+          case "$DELAY" in
+            0|90) ;;
+            *) echo 'Unsupported fixture_publish_delay'; exit 1 ;;
+          esac
+          echo "::notice title=Fixture publish delay::Waiting ${DELAY}s before tagging ${TARGET_SHA}"
+          sleep "$DELAY"
+      - name: Verify signature, reserve exact tag, upload, and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PLAN: ${{ needs.preflight.outputs.plan }}
+          TARGET_SHA: ${{ needs.branch.outputs.target_sha }}
+        run: python3 release-controller.py publish

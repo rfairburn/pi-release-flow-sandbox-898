@@ -54,8 +54,8 @@ jobs:
               printf '%s: holding %s for 20 seconds to exercise overlap\n' "$CHECK_NAME" "$TARGET_SHA"
               sleep 20
             fi
-            if [[ -f fixtures/fail-ci.txt ]]; then
-              printf '::error::%s failed at %s: fixtures/fail-ci.txt is present\n' "$CHECK_NAME" "$TARGET_SHA"
+            if [[ -f fixtures/fail-ci.txt ]] || { [[ -f fixtures/fail-release-ci.txt ]] && [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; }; then
+              printf '::error::%s intentionally failed at %s (%s)\n' "$CHECK_NAME" "$TARGET_SHA" "$GITHUB_EVENT_NAME"
               exit 1
             fi
           fi
