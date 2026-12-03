@@ -2,7 +2,7 @@ name: Sandbox release
 
 on:
   schedule:
-    - cron: '2 6 * * *'
+    - cron: '22 6 * * *'
   workflow_dispatch:
     inputs:
       fixture_publish_delay:
