@@ -1,0 +1,20 @@
+name: Sandbox schedule canary
+
+on:
+  schedule:
+    - cron: '22 6 * * *'
+
+permissions: {}
+
+jobs:
+  event:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Record the native GitHub schedule event
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = schedule
+          test "$GITHUB_REF" = refs/heads/main
+          printf 'Sandbox received schedule at %s for %s\n' "$(date -u '+%FT%TZ')" "$GITHUB_SHA"
