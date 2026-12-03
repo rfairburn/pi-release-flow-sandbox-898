@@ -18,3 +18,5 @@ jobs:
     uses: ./.github/workflows/verify.yml
     with:
       target_sha: ${{ github.sha }}
+
+# Synthetic workflow drift for exact-release token test
