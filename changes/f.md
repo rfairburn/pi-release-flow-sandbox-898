@@ -1,1 +1,0 @@
-- F: synthetic strict control merge.
