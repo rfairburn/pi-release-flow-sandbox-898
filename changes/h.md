@@ -1,1 +1,0 @@
-- H: proves the actual 03:17 UTC schedule can publish without dispatch.

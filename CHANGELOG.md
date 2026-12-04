@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.0-dev.6]
+
+- H: proves the actual 03:17 UTC schedule can publish without dispatch.
+
 ## [0.1.0-dev.5]
 
 - E: merged after the release snapshot was frozen.
